@@ -1,0 +1,146 @@
+<!--
+  ملف: chatgpt-like.html
+  وصف: صفحة HTML/CSS/JS واحدة تشبه واجهة ChatGPT وتتعامل مع endpoint /api/chat لإرسال رسائل.
+
+  ملاحظات مهمة:
+  - لا تضع مفتاح OpenAI في هذا الملف الأمامي (client). بدلاً من ذلك قم بتشغيل خادم وسيط (proxy) يحوي متغير البيئة OPENAI_API_KEY ويعيد نتيجة API للمتصفح.
+  - أسفل الصفحة يوجد قسم "بدون خادم (Demo)" إن أردت نسخة تعمل محليًا من دون خادم والتي تستخدم ردود افتراضية.
+  - إذا تريد، أقدر أضيف ملف server.js جاهز لتشغيل proxy على Node/Express.
+-->
+
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>chatGPT BR STORE</title>
+  <style>
+    :root{--bg:#f3f4f6;--card:#ffffff;--primary:#0ea5a4;--user:#0369a1}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Tahoma,Arial,Helvetica,sans-serif;background:var(--bg);color:#0f172a}
+    .container{max-width:900px;margin:32px auto;padding:18px}
+    .card{background:var(--card);border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.08);overflow:hidden}
+    header{padding:18px 20px;border-bottom:1px solid #eef2f7}
+    header h1{margin:0;font-size:20px}
+    main{height:60vh;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+    .msg{max-width:76%;padding:12px 14px;border-radius:12px;white-space:pre-wrap}
+    .user{align-self:flex-end;background:var(--user);color:#fff;border-bottom-right-radius:4px}
+    .assistant{align-self:flex-start;background:#f1f5f9;color:#031024;border-bottom-left-radius:4px}
+    footer{padding:14px;border-top:1px solid #eef2f7;display:flex;gap:8px}
+    textarea{flex:1;padding:10px;border-radius:8px;border:1px solid #e2e8f0;resize:none;font-size:14px}
+    button{background:var(--primary);color:#fff;border:0;padding:10px 14px;border-radius:8px;cursor:pointer}
+    .meta{padding:12px 18px;font-size:13px;color:#475569;border-top:1px dashed #e6eef2}
+    .small{font-size:13px;color:#475569}
+    .muted{color:#94a3b8}
+    .controls{display:flex;gap:8px}
+    .btn-ghost{background:transparent;border:1px solid #cbd5e1;color:#0f172a}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <header>
+        <h1>chatGPT BR STORE</h1>
+      </header>
+
+      <main id="chat">
+        <!-- الرسائل ستضاف هنا ديناميكيًا -->
+      </main>
+
+      <footer>
+        <textarea id="input" rows="2" placeholder="اكتب سؤالك ثم اضغط إرسال أو Ctrl+Enter"></textarea>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button id="send">إرسال</button>
+          <button id="toggleDemo" class="btn-ghost">بدون خادم (Demo)</button>
+        </div>
+      </footer>
+
+      <div class="meta">
+        <div>ملاحظة: هذا الملف هو الواجهة الأمامية فقط. للاتصال بالـ OpenAI API تحتاج إلى خادم وسيط يحفظ مفتاح API. الافتراضي يستدعي <code>/api/chat</code>.</div>
+        <div class="small muted" style="margin-top:8px">خيارات سريعة: أستطيع تجهيز ملف Node/Express بسيط يعمل proxy أو ZIP للمشروع. أخبرني أي واحد تريد.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // إعدادات
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const toggleDemoBtn = document.getElementById('toggleDemo');
+
+    let useDemo = false; // عندما تكون true، السيناريو يعمل بدون الخادم باستخدام ردود مزيفة
+
+    // عرض رسالة
+    function appendMessage(text, role='assistant'){
+      const el = document.createElement('div');
+      el.className = 'msg ' + (role === 'user' ? 'user' : 'assistant');
+      el.textContent = text;
+      chatEl.appendChild(el);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    // رسالة نظام أولية
+    appendMessage('أهلاً! أنا مساعد شبيه ChatGPT. جرّب كتابة سؤال أو أمر.', 'assistant');
+
+    // إرسال
+    async function sendMessage(){
+      const text = inputEl.value.trim();
+      if(!text) return;
+      appendMessage(text, 'user');
+      inputEl.value = '';
+
+      if(useDemo){
+        // رد وهمي بسيط - لأغراض العرض المحلي بدون خادم
+        appendMessage('جاري المحاكاة...\n\nهذا رد تجريبي: ' + text.split('').reverse().join(''));
+        return;
+      }
+
+      // طلب إلى الخادم الوسيط - يجب أن يكون لديك endpoint يعمل على /api/chat
+      try{
+        appendMessage('... جارى التواصل مع الخادم', 'assistant');
+        const payload = { messages: [ { role: 'user', content: text } ] };
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        // إزالة رسالة الحالة المؤقتة
+        const last = Array.from(chatEl.querySelectorAll('.assistant')).pop();
+        if(last && last.textContent.startsWith('...')) last.remove();
+
+        if(!res.ok){
+          const errText = await res.text();
+          appendMessage('حدث خطأ من الخادم: ' + errText);
+          return;
+        }
+
+        const data = await res.json();
+        // نتوقع صيغة OpenAI Chat Completion
+        const assistantText = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || data.result || JSON.stringify(data);
+        appendMessage(assistantText);
+      }catch(err){
+        appendMessage('خطأ في الشبكة: ' + err.message);
+      }
+    }
+
+    // اختصارات لوحة المفاتيح
+    inputEl.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)){
+        e.preventDefault(); sendMessage();
+      }
+    });
+
+    sendBtn.addEventListener('click', sendMessage);
+    toggleDemoBtn.addEventListener('click', ()=>{
+      useDemo = !useDemo;
+      toggleDemoBtn.textContent = useDemo ? 'بدون خادم: مفعل' : 'بدون خادم (Demo)';
+      toggleDemoBtn.classList.toggle('btn-ghost');
+      appendMessage(useDemo ? 'تم تفعيل وضع العرض المحلي (لا حاجة لمفتاح API).' : 'وضع العرض المحلي متوقف — سيتطلب /api/chat', 'assistant');
+    });
+
+    // --- اختياري: دعم التوليد الحي (streaming) يمكن إضافته لاحقًا ---
+  </script>
+</body>
+</html>
